@@ -397,12 +397,23 @@ ensure_bullseye_security_repo() {
   bullseye_security_use_snapshot "${lines}"
 }
 
+ensure_apt_noninteractive() {
+  export DEBIAN_FRONTEND=noninteractive
+  export NEEDRESTART_MODE=a
+  export NEEDRESTART_SUSPEND=1
+  if [[ -d /etc/needrestart/conf.d && ! -f /etc/needrestart/conf.d/99-qproject.conf ]]; then
+    printf '$nrconf{restart} = '"'"'a'"'"';\n' > /etc/needrestart/conf.d/99-qproject.conf 2>/dev/null || true
+  fi
+}
+
 apt_get_safe() {
+  ensure_apt_noninteractive
   repair_dpkg_state || return 1
   if [[ "${1:-}" == "install" ]]; then
     ensure_bullseye_security_repo probe "$@" || true
   fi
-  DEBIAN_FRONTEND=noninteractive apt-get "$@"
+  DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a NEEDRESTART_SUSPEND=1 \
+    apt-get -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" "$@"
 }
 
 apt_update_tolerant() {

@@ -97,9 +97,10 @@ install_node_if_missing() {
   log "Install Node.js (prioritas NodeSource 20, fallback 22/18)..."
   apt_update_tolerant
   apt_get_safe install -y curl ca-certificates gnupg
+  ensure_apt_noninteractive
   for node_major in 20 22 18; do
     log "Coba install Node.js ${node_major} (NodeSource)..."
-    if curl -fsSL "https://deb.nodesource.com/setup_${node_major}.x" | bash - && apt_get_safe install -y nodejs; then
+    if curl -fsSL --connect-timeout 15 --max-time 90 "https://deb.nodesource.com/setup_${node_major}.x" | DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a NEEDRESTART_SUSPEND=1 bash - && apt_get_safe install -y nodejs; then
       log "Node terpasang: $(node -v)"
       return
     fi
