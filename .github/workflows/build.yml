@@ -1,0 +1,35 @@
+name: Build & Publish Auto-Installer
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate syntax & build single-file installer
+        run: |
+          bash -n setup-autoscript-compat.sh
+          bash -n setup-summary-api.sh
+          for f in lib/*.sh; do bash -n "$f"; done
+          bash build.sh
+
+      - name: Publish to GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest Build (${{ github.sha }})
+          prerelease: false
+          make_latest: true
+          files: |
+            dist/setup-autoscript-compat.sh
+            setup-summary-api.sh
