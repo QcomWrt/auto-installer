@@ -3147,7 +3147,7 @@ td.act button{padding:6px 12px;font-size:13px;margin-left:6px}
 }
 </style></head><body><div class="wrap">
 <header>
-<p class="brand">SC QPROJECT NEXUS</p>
+<p class="brand">SC Q-PROJECT VPN</p>
 <h1>Backup &amp; Restore</h1>
 <p class="sub">Kelola cadangan akun dan auth ZIVPN. Setiap aksi butuh API token server ini.</p>
 </header>

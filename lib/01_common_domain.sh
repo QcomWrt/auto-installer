@@ -7,7 +7,7 @@
 # ==============================================================================
 
 log() {
-  echo "[autoscript-QPROJECT-NEXUS] $*"
+  echo "[autoscript-QPROJECT-VPN] $*"
 }
 
 flag_enabled() {

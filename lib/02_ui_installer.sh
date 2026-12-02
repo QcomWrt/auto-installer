@@ -327,7 +327,7 @@ iui_screen_welcome() {
 
 iui_prompt_domain() {
   local input="" pending="" host="" answer="" tries=0
-  printf '\n  Menyiapkan installer SC QPROJECT NEXUS...\n' >/dev/tty
+  printf '\n  Menyiapkan installer SC Q-PROJECT VPN...\n' >/dev/tty
   iui_detect_public_ip
   iui_init auto
   { printf '\033[H\033[2J'; iui_screen_welcome; } >/dev/tty
@@ -541,7 +541,7 @@ iui_anim_log_tail() {
   while [[ "${raw}" == *$'\n' ]]; do raw="${raw%$'\n'}"; done
   raw="${raw##*$'\n'}"
   while [[ "${raw}" =~ ${re} ]]; do raw="${raw//"${BASH_REMATCH[0]}"/}"; done
-  raw="${raw#\[autoscript-QPROJECT-NEXUS\] }"
+  raw="${raw#\[autoscript-QPROJECT-VPN\] }"
   if [[ -z "${raw//[[:space:]]/}" || "${raw}" == "["[=-]*"% | "* ]]; then return 1; fi
   if [[ "${raw}" == *"% Total"* || "${raw}" == *"Dload"* || "${raw}" =~ ^[[:space:]0-9.:kKMGTB%-]+$ ]]; then return 1; fi
   iui_clip "${raw}" "$(( IUI_IW - 2 ))"

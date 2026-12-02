@@ -9,7 +9,7 @@
 show_install_banner() {
   cat <<'EOF'
 =========================================
-AutoScript QPROJECT Nexus sedang di install
+AutoScript Q-PROJECT VPN sedang di install
 harap tunggu :)
 =========================================
 EOF
