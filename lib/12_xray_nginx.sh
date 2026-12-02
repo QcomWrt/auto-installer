@@ -113,7 +113,7 @@ func shimApplicationHeader(name string) bool {
 	if name == "user-agent" || name == "accept-language" {
 		return true
 	}
-	const prefix = "x-1ftunnel-"
+	const prefix = "x-qtun-"
 	if !strings.HasPrefix(name, prefix) {
 		return false
 	}

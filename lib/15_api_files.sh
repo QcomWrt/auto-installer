@@ -1066,7 +1066,7 @@ function sshSlowdnsImportLink(account, slowdns) {
 function notifySshSlowdnsLinkRow(account, slowdns) {
   const link = sshSlowdnsImportLink(account, slowdns);
   // URI credentials and the full key are needed for import. Display rows truncate at 96 chars.
-  return link ? `SSH 1FTunnel: ${notifyCode(link)}` : null;
+  return link ? `SSH q-slows(QTUN): ${notifyCode(link)}` : null;
 }
 
 function formatSshCreateNotification(action, service, account = {}, owner = {}, location = {}) {
@@ -1151,8 +1151,8 @@ function formatXrayCreateNotification(action, service, account = {}, owner = {},
   if (links.upntls && links.upntls !== links.ntls) pushLink('Upgrade Non-TLS', links.upntls);
   pushLink('XHTTP TLS', links.xhttptls);
   pushLink('XHTTP Non-TLS', links.xhttpntls);
-  pushLink('OneRing (1FTunnel)', links.onering);
-  pushLink('SlowDNS (1FTunnel)', links.slowdns);
+  pushLink('OneRing (q-slows / QTUN)', links.onering);
+  pushLink('SlowDNS (q-slows / QTUN)', links.slowdns);
   const slowdns = accountSlowdnsInfo(account);
 
   return notifyMessage(isTrialAction(action, username) ? `AKUN TRIAL ${title}` : `AKUN ${title} BARU`, [
@@ -2225,7 +2225,7 @@ function vlessXhttpLink(host, id, tls, username = '') {
   return `vless://${id}@${host}:80?type=xhttp&path=${path}&host=${host}&mode=auto&security=none&encryption=none#${remark}`;
 }
 
-// OneRing khusus aplikasi 1FTunnel: link WS TLS biasa dengan SNI
+// OneRing khusus aplikasi q-slows(QTUN): link WS TLS biasa dengan SNI
 // "onering:<bug>:<domain>". Server tidak perlu diubah. Bug diisi domain yang
 // terdaftar di server; pembeli bisa menggantinya dengan bug operatornya.
 function oneringSni(host) {
@@ -2250,8 +2250,8 @@ function trojanOneringLink(host, pass, username = '') {
   return `trojan://${pass}@${host}:443?type=ws&path=${encodeURIComponent(XRAY_PATH_TROJAN)}&security=tls&sni=${encodeURIComponent(oneringSni(host))}&host=${host}&alpn=http%2F1.1&allowInsecure=1#${remark}`;
 }
 
-// SlowDNS Xray khusus aplikasi 1FTunnel (V.QPJ.135): link WS non-TLS biasa
-// ditambah parameter slowdns (domain NS Xray) dan slowdnskey (pubkey). 1FTunnel
+// SlowDNS Xray khusus aplikasi q-slows(QTUN) (V.QPJ.135): link WS non-TLS biasa
+// ditambah parameter slowdns (domain NS Xray) dan slowdnskey (pubkey). q-slows(QTUN)
 // membawa koneksi WS itu lewat DNSTT; dnstt-server meneruskannya ke inbound WS
 // sesuai path. App lain mengabaikan parameter itu dan konek langsung ke port 80.
 function slowdnsLinkQuery(info) {
@@ -3464,12 +3464,12 @@ function udpcustomPublicPort() {
 // 30 detik. Hanya dikirim saat service dan aturan UDP 53 aktif dan layanan SSH
 // ON, jadi respons VPS tanpa SlowDNS tidak berubah sama sekali.
 const SLOWDNS_STATE_FILE = '/var/lib/sc-qproject/slowdns.state';
-// DNS di aplikasi: 1FTunnel memakai resolver `auto` (DNS perangkat/operator)
+// DNS di aplikasi: q-slows(QTUN) memakai resolver `auto` (DNS perangkat/operator)
 // otomatis. Resolver publik 1.1.1.1/8.8.8.8 kini diblok sebagian operator (mis.
 // XL OPOK, 24-11-2026) yang hanya menjawab UDP 53 ke DNS mereka sendiri, jadi
 // jalur yang jalan adalah DNS operator yang dipilih app otomatis. Nilai ini hanya
 // tampil di status/brief admin; blok akun pembeli tidak lagi menampilkan resolver.
-const SLOWDNS_PUBLIC_DNS = 'auto (DNS perangkat di 1FTunnel)';
+const SLOWDNS_PUBLIC_DNS = 'auto (DNS perangkat di q-slows(QTUN))';
 let slowdnsCache = { at: 0, info: null, xray: null, hc: null };
 // Jalur SSH: NS utama, ROUTE_SSH tidak 0. Jalur Xray (V.QPJ.135): XRAY_NS
 // dengan ROUTE_XRAY=1 (helper hanya menulis 1 kalau unit dnstt melayaninya).

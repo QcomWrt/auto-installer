@@ -84,8 +84,8 @@ SVC_USER="sc-qproject-slowdns"
 CHAIN="SCQPROJECT_SLOWDNS"
 TAG="sc-slowdns"
 PUBLIC_PORT="53"
-# DNS di aplikasi: 1FTunnel memakai resolver `auto` otomatis (sama dengan SLOWDNS_PUBLIC_DNS di api.js).
-PUBLIC_DNS_HINT="auto (DNS perangkat di 1FTunnel)"
+# DNS di aplikasi: q-slows(QTUN) memakai resolver `auto` otomatis (sama dengan SLOWDNS_PUBLIC_DNS di api.js).
+PUBLIC_DNS_HINT="auto (DNS perangkat di q-slows(QTUN))"
 DNSTT_VERSION="v1.20260501.0"
 DNSTT_MODULE="www.bamsoftware.com/git/dnstt.git"
 # Checksum zip source module (proxy.golang.org) untuk versi di atas. Deps lain
@@ -5454,7 +5454,7 @@ cmd_records() {
   host="${DOMAIN_MAIN:-domain-utama}"
   say "Buat record ini di DNS domain Anda:"
   if (( SSH_ROUTE_ENABLED )); then
-    say "  NS  ${NS:-$(suggest_ns "${DOMAIN_MAIN}")}  ->  ${host}   (SlowDNS 1FTunnel)"
+    say "  NS  ${NS:-$(suggest_ns "${DOMAIN_MAIN}")}  ->  ${host}   (SlowDNS q-slows(QTUN))"
   fi
   if [[ -n "${XRAY_NS}" ]]; then
     say "  NS  ${XRAY_NS}  ->  ${host}   (SlowDNS Xray)"
@@ -5540,7 +5540,7 @@ cmd_set_mode() {
     else
       normalize_ns "${3:-${old_hc_ns}}" || die "isi NS HTTP Custom terpisah untuk mode Keduanya (menu 15)"
       hc_ns="${REPLY}"
-      hc_valid_domain "${hc_ns}" "${ns}" || die "gunakan domain NS HTTP Custom tersendiri, di luar NS 1FTunnel dan Xray"
+      hc_valid_domain "${hc_ns}" "${ns}" || die "gunakan domain NS HTTP Custom tersendiri, di luar NS q-slows(QTUN) dan Xray"
     fi
     if (( enabled )); then hc_prepare_archive "${4:-}"; fi
     if (( ! primary )) && [[ "${hc_ns}" != "${old_hc_ns}" ]]; then
@@ -5577,7 +5577,7 @@ cmd_set_mode() {
   say "Berhasil: mode SlowDNS = ${mode}"
   if (( dnstt )); then
     pubkey_val
-    say "Pubkey 1FTunnel: ${REPLY}"
+    say "Pubkey q-slows(QTUN): ${REPLY}"
   fi
   if (( hc )); then cmd_hc_status; fi
   cmd_records
@@ -5777,7 +5777,7 @@ cmd_ssh_route() {
     *) die "Gunakan ssh-route on atau ssh-route off" ;;
   esac
   load_config
-  if (( value )) && [[ -z "${NS}" ]]; then die "isi NS 1FTunnel di menu SlowDNS"; fi
+  if (( value )) && [[ -z "${NS}" ]]; then die "isi NS q-slows(QTUN) di menu SlowDNS"; fi
   if (( HC_ROUTE_ENABLED )); then
     if (( value != SSH_ROUTE_ENABLED )); then
       if (( value )); then cmd_set_mode both "${NS}" "" "" "${ENABLED}"

@@ -2158,7 +2158,7 @@ EOT_ZIVPN
       linkuptls="$(created_json_value "${raw}" '.data.link.uptls // .data.link.up_tls // .data.link.tls')"
       linkupntls="$(created_json_value "${raw}" '.data.link.upntls // .data.link.up_ntls // .data.link.none // .data.link.ntls')"
       # Opsional: XHTTP hanya ada di VLESS saat inbound-nya aktif; OneRing untuk
-      # aplikasi 1FTunnel. Tidak ditampilkan kalau API tidak mengirimnya.
+      # aplikasi q-slows(QTUN). Tidak ditampilkan kalau API tidak mengirimnya.
       linkxhttptls="$(created_json_value "${raw}" '.data.link.xhttptls // .data.link.xhttp_tls' '')"
       linkxhttpntls="$(created_json_value "${raw}" '.data.link.xhttpntls // .data.link.xhttp_ntls' '')"
       linkonering="$(created_json_value "${raw}" '.data.link.onering' '')"
@@ -2248,14 +2248,14 @@ EOT_XRAY_LINKS
       if [[ -n "${linkonering}" ]]; then
         cat <<EOT_XRAY_ONERING | ui_fx
 
-OneRing (1FTunnel):
+OneRing (q-slows / QTUN):
 ${linkonering}
 EOT_XRAY_ONERING
       fi
       if [[ -n "${linkslowdns}" ]]; then
         cat <<EOT_XRAY_SLOWDNS_LINK | ui_fx
 
-SlowDNS (1FTunnel):
+SlowDNS (q-slows / QTUN):
 ${linkslowdns}
 EOT_XRAY_SLOWDNS_LINK
       fi
@@ -5339,7 +5339,7 @@ slowdns_screen() {
          "2) Ganti Domain NS SSH" "3) Cek Delegasi Semua NS" "5) Record DNS (panduan)")
   xray=("$(slowdns_on_off "${SLOWDNS_XRAY_ENABLE:-0}" "10) Matikan SlowDNS Xray" "10) Aktifkan SlowDNS Xray")"
         "11) Ganti Domain NS Xray"
-        "$(slowdns_on_off "${SLOWDNS_SSH_ENABLE:-1}" "12) Matikan 1FTunnel" "12) Aktifkan 1FTunnel")")
+        "$(slowdns_on_off "${SLOWDNS_SSH_ENABLE:-1}" "12) Matikan q-slows(QTUN)" "12) Aktifkan q-slows(QTUN)")")
   monitor=("6) Log SlowDNS" "7) Akun Online" "14) Status Lengkap")
   lanjut=("4) Kunci / Pubkey"
           "$(slowdns_on_off "${SLOWDNS_AUTO_LOCK_ENABLE:-1}" "8) Matikan Auto-lock" "8) Aktifkan Auto-lock")"
@@ -5371,9 +5371,9 @@ slowdns_screen() {
 slowdns_mode_menu() {
   local bin="${1}" action mode ns="${SLOWDNS_BRIEF[NS]:-}" saved_hc="${SLOWDNS_BRIEF[HC_NS_SAVED]:-}"
   local hc_ns="" archive=""
-  printf 'SlowDNS 1FTunnel: %s\n' "${SLOWDNS_BRIEF[SSH_STATE]:-OFF}"
+  printf 'SlowDNS q-slows(QTUN): %s\n' "${SLOWDNS_BRIEF[SSH_STATE]:-OFF}"
   "${bin}" hc-status
-  echo "1) 1FTunnel saja"
+  echo "1) q-slows(QTUN) saja"
   echo "2) HTTP Custom saja"
   echo "3) Keduanya"
   echo "0) Kembali"

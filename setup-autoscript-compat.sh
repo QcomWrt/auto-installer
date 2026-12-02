@@ -111,7 +111,7 @@ unset _sc_part
 #   SLOWDNS_UDP_BATCH=0                         (opsional, batch recvmmsg/sendmmsg: 0=mati, 2-64 paket)
 #   SLOWDNS_RECORD_QUEUE=auto                   (opsional, antrean jawaban DNS 100-8192; auto 512/1024/2048 per tier VPS)
 #   SLOWDNS_AUTO_LOCK_ENABLE=1                  (batas tunnel aktif mengikuti limit akun SSH; lock sementara 15 menit)
-#   SLOWDNS_SSH_ENABLE=1                        (jalur DNSTT/1FTunnel)
+#   SLOWDNS_SSH_ENABLE=1                        (jalur DNSTT/q-slows(QTUN))
 #   SLOWDNS_HC_ENABLE=                          (jalur HTTP Custom; kosong mengikuti setelan lama)
 #   SLOWDNS_HC_USE_PRIMARY=0                    (mode HC saja memakai NS dan kunci utama)
 #   SLOWDNS_HC_PACKAGE_URL=https://raw.githubusercontent.com/<user>/<repo>/main/slowdns-linux-amd64.tar.gz

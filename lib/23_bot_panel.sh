@@ -775,18 +775,18 @@ function slowdnsLines(payload, { sshImport = false } = {}) {
   const ns = pick(info.ns);
   const pubkey = pick(info.pubkey);
   if (!ns || !pubkey) return [];
-  // Resolver tidak ditampilkan: 1FTunnel memakai DNS perangkat otomatis (resolver `auto`),
+  // Resolver tidak ditampilkan: q-slows(QTUN) memakai DNS perangkat otomatis (resolver `auto`),
   // jadi pembeli cukup mengisi NS dan Pubkey. Lihat SLOWDNS_PUBLIC_DNS.
   const lines = ['', '*[ SLOWDNS ]*', '------------------------------', row('NS', ns), row('Pubkey', pubkey)];
   if (!sshImport) return lines;
-  // One-line SSH-over-SlowDNS import link for 1FTunnel: paste into Import Link, langsung konek
+  // One-line SSH-over-SlowDNS import link for q-slows(QTUN): paste into Import Link, langsung konek
   // (resolver auto, port identitas saja). Nilai user/pass di-percent-encode.
   const host = pick(payload && payload.hostname);
   const user = encodeURIComponent(pick(payload && payload.username));
   const pass = encodeURIComponent(pick(payload && payload.password));
   if (host && user && pass) {
     const name = encodeURIComponent(pick(payload && payload.username) || 'slowdns');
-    lines.push(row('SSH 1FTunnel', `ssh://${user}:${pass}@${host}:22?slowdns=${ns}&slowdnskey=${pubkey}#${name}`));
+    lines.push(row('SSH q-slows(QTUN)', `ssh://${user}:${pass}@${host}:22?slowdns=${ns}&slowdnskey=${pubkey}#${name}`));
   }
   return lines;
 }
@@ -823,8 +823,8 @@ const XRAY_LINK_FIELDS = [
   { label: 'Up Non-TLS', keys: ['upntls', 'upgrade_none', 'upgrade_ntls'] },
   { label: 'XHTTP TLS', keys: ['xhttptls'], optional: true },
   { label: 'XHTTP Non-TLS', keys: ['xhttpntls'], optional: true },
-  { label: 'OneRing (1FTunnel)', keys: ['onering'], optional: true },
-  { label: 'SlowDNS (1FTunnel)', keys: ['slowdns'], optional: true }
+  { label: 'OneRing (q-slows / QTUN)', keys: ['onering'], optional: true },
+  { label: 'SlowDNS (q-slows / QTUN)', keys: ['slowdns'], optional: true }
 ];
 
 function pickXrayLink(links, keys) {

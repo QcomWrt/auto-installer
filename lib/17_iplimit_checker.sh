@@ -3352,7 +3352,7 @@ async function sampleSlowdnsTunnelLimit(username, tunnels, limit, nowTs) {
 }
 
 // SlowDNS Xray (V.QPJ.135): identitas tunnel DNSTT per akun Xray. Ambang
-// mengikuti aturan Xray (limit x2): 1FTunnel Load Balance membuka dua tunnel
+// mengikuti aturan Xray (limit x2): q-slows(QTUN) Load Balance membuka dua tunnel
 // dari satu HP. Wajib melewati ambang dengan sidik jari tunnel yang sama di dua
 // pengecekan berturut-turut (jeda dan siklus sama dengan IP-limit Xray).
 async function sampleXraySlowdnsLimit(accountTypeRaw, username, tunnels, limit, nowTs) {
