@@ -7736,7 +7736,7 @@ dashboard_render() {
   clear
   printf '\n'
   UI_ROWS=1
-  ui_banner "S C   1 F O R C R   N E X U S"
+  ui_banner "S C   Q - P R O J E C T   V P N"
 
   exp_color="${UI_OK}"
   if [[ "${D_EXPIRY}" == "Expired" ]]; then

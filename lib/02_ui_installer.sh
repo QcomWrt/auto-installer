@@ -305,7 +305,7 @@ iui_screen_welcome() {
   cores="$(nproc 2>/dev/null || true)"
   iui_layout
   printf '\n'
-  iui_banner "S C   1 F O R C R   N E X U S"
+  iui_banner "S C   Q - P R O J E C T   V P N"
   iui_center "${IUI_VAL}${IUI_BOLD}INSTALLER${IUI_NC}  ${IUI_ACC2}◆${IUI_NC}  ${IUI_ACC}${SCRIPT_VERSION}${IUI_NC}"
   iui_line '╭' '╮' "TENTANG SC"
   # Teks dijaga pendek supaya di layar HP (40 kolom) tidak terlipat panjang.
@@ -412,7 +412,7 @@ iui_screen_finished() {
   fi
   iui_layout
   printf '\n'
-  iui_banner "S C   1 F O R C R   N E X U S"
+  iui_banner "S C   Q - P R O J E C T   V P N"
   iui_center "${IUI_OK}${IUI_BOLD}INSTALL SELESAI${IUI_NC}  ${IUI_ACC2}◆${IUI_NC}  ${IUI_ACC}${SCRIPT_VERSION}${IUI_NC}"
   iui_line '╭' '╮' "SERVER"
   iui_kv "DOMAIN" "${DOMAIN}"
@@ -497,7 +497,7 @@ iui_anim_build() {
   if (( IUI_TTY_ROWS == 0 || IUI_TTY_ROWS >= need + 5 )); then
     mapfile -t head < <(
       printf '\n'
-      iui_banner "S C   1 F O R C R   N E X U S"
+      iui_banner "S C   Q - P R O J E C T   V P N"
       iui_center "${IUI_VAL}${IUI_BOLD}MEMASANG${IUI_NC}  ${IUI_ACC2}◆${IUI_NC}  ${IUI_ACC}${SCRIPT_VERSION}${IUI_NC}"
     )
   fi
