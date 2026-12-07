@@ -614,7 +614,7 @@ install_binary() {
 # Binary siap pakai dari URL sendiri (VPS yang tidak bisa menjangkau go.dev).
 # Checksum wajib, supaya binary root-adjacent tidak bisa diganti diam-diam.
 fetch_binary_url() {
-  local url="$1" sha="$2" t got rc=1
+  local url="$1" sha="$2" work t got rc=1
   if [[ ! "${sha}" =~ ^[0-9a-f]{64}$ ]]; then
     echo "SLOWDNS_BIN_SHA256 (64 hex) wajib diisi kalau SLOWDNS_BIN_URL dipakai." >&2
     return 1
@@ -628,12 +628,26 @@ fetch_binary_url() {
     if [[ "${got}" != "${sha}" ]]; then
       echo "Checksum binary dnstt tidak cocok (${got})." >&2
     else
-      chmod 755 "${t}"
-      if binary_works "${t}" && install_binary "${t}" "sha256:${sha}"; then
+      work="$(mktemp -d "${BUILD_ROOT}/sc-dnstt-extract.XXXXXX")" || { rm -f "${t}"; return 1; }
+      if tar -xzf "${t}" -C "${work}" 2>/dev/null; then
+        local found_bin=""
+        while IFS= read -r -d '' b; do
+          if [[ -x "${b}" && ! -d "${b}" ]]; then
+            found_bin="${b}"
+            break
+          fi
+        done < <(find "${work}" -type f -print0)
+        if [[ -n "${found_bin}" ]] && binary_works "${found_bin}" && install_binary "${found_bin}" "sha256:${sha}"; then
+          rc=0
+        else
+          echo "Binary di dalam arsip tidak dapat dijalankan." >&2
+        fi
+      elif chmod 755 "${t}" && binary_works "${t}" && install_binary "${t}" "sha256:${sha}"; then
         rc=0
       else
         echo "Binary dnstt dari URL tidak bisa dijalankan." >&2
       fi
+      rm -rf "${work}"
     fi
   fi
   rm -f "${t}"
