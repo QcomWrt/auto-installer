@@ -9479,12 +9479,24 @@ update_script_from_repo() {
     return 1
   fi
 
-  downloaded_version="$(awk -F'SC_SCRIPT_VERSION_OVERRIDE:-' '
+  downloaded_version="$(awk '
     /^SCRIPT_VERSION=/ {
-      value=$2;
-      sub(/}.*/, "", value);
-      print value;
-      exit;
+      if (index($0, "SC_SCRIPT_VERSION_OVERRIDE:-") > 0) {
+        n = split($0, a, "SC_SCRIPT_VERSION_OVERRIDE:-");
+        if (n > 1) {
+          val = a[2];
+          sub(/}.*/, "", val);
+          print val;
+          exit;
+        }
+      }
+      n = split($0, a, "=");
+      if (n > 1) {
+        val = a[2];
+        gsub(/["\047]/, "", val);
+        print val;
+        exit;
+      }
     }
   ' "${tmp}" 2>/dev/null || true)"
   if [[ ! "${downloaded_version}" =~ ^V\.QPJ\.[0-9]+$ ]]; then
