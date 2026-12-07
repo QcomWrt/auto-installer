@@ -4618,9 +4618,18 @@ ensure_binary() {
     return 0
   fi
   url="$(env_get SLOWDNS_BIN_URL)"
-  if [[ -n "${url}" ]]; then
-    fetch_binary_url "${url}" "$(env_get SLOWDNS_BIN_SHA256 | tr '[:upper:]' '[:lower:]')" && return 0
+  if [[ -z "${url}" ]]; then
+    url="https://github.com/QcomWrt/auto-installer/releases/download/v0.1/q-slows-linux-amd64.tar.gz"
+  fi
+  local sha
+  sha="$(env_get SLOWDNS_BIN_SHA256 | tr '[:upper:]' '[:lower:]')"
+  if [[ -z "${sha}" ]]; then
+    sha="61f2fa0404bedc682fd3057ac8124a428d0896a006bfdde392304b7ff0d56861"
+  fi
+  if fetch_binary_url "${url}" "${sha}"; then
+    return 0
   else
+    echo "Peringatan: fetch binary dari URL gagal, mencoba build dari source..." >&2
     build_binary && return 0
   fi
   if [[ -x "${BIN}" ]] && binary_works "${BIN}"; then
