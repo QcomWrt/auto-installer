@@ -637,15 +637,15 @@ fetch_binary_url() {
             break
           fi
         done < <(find "${work}" -type f -print0)
-        if [[ -n "${found_bin}" ]] && binary_works "${found_bin}" && install_binary "${found_bin}" "sha256:${sha}"; then
+        if [[ -n "${found_bin}" ]] && chmod 755 "${found_bin}" && install_binary "${found_bin}" "sha256:${sha}"; then
           rc=0
         else
-          echo "Binary di dalam arsip tidak dapat dijalankan." >&2
+          echo "Binary di dalam arsip tidak dapat dipasang." >&2
         fi
-      elif chmod 755 "${t}" && binary_works "${t}" && install_binary "${t}" "sha256:${sha}"; then
+      elif chmod 755 "${t}" && install_binary "${t}" "sha256:${sha}"; then
         rc=0
       else
-        echo "Binary dnstt dari URL tidak bisa dijalankan." >&2
+        echo "Binary dnstt dari URL tidak bisa dipasang." >&2
       fi
       rm -rf "${work}"
     fi
@@ -4626,16 +4626,12 @@ ensure_binary() {
   if [[ -z "${sha}" ]]; then
     sha="61f2fa0404bedc682fd3057ac8124a428d0896a006bfdde392304b7ff0d56861"
   fi
-  if fetch_binary_url "${url}" "${sha}"; then
-    return 0
-  else
-    echo "Peringatan: fetch binary dari URL gagal, mencoba build dari source..." >&2
-    build_binary && return 0
-  fi
+  fetch_binary_url "${url}" "${sha}" && return 0
   if [[ -x "${BIN}" ]] && binary_works "${BIN}"; then
     echo "Peringatan: binary dnstt baru gagal disiapkan; binary lama tetap dipakai." >&2
     return 0
   fi
+  echo "Gagal: binary dnstt-server dari precompiled URL gagal dipasang." >&2
   return 1
 }
 
