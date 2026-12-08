@@ -5020,7 +5020,7 @@ slowdns_enable_menu() {
   [[ "${ns,,}" == "batal" ]] && return 0
   [[ -z "${ns}" ]] && ns="${def_ns}"
   if [[ ! -x /usr/local/lib/sc-qproject/dnstt-server ]]; then
-    echo "Binary dnstt dibangun dari source resmi dulu: 2-6 menit, ~800 MB disk sementara. Layanan lain tetap jalan."
+    echo "Binary dnstt disiapkan otomatis dari paket precompiled."
   fi
   if ! prompt_input ans "Lanjut aktifkan SlowDNS? [y/N]: "; then
     return 0
@@ -5306,6 +5306,7 @@ slowdns_screen() {
   ui_kv "STATUS" "${st}"
   slowdns_kv_ns "NS SSH" "${SLOWDNS_BRIEF[NS]:-}" "${SLOWDNS_BRIEF[SSH_STATE]:-OFF}"
   slowdns_kv_ns "NS XRAY" "${SLOWDNS_BRIEF[XRAY_NS]:-}" "${SLOWDNS_BRIEF[XRAY_STATE]:-OFF}"
+  slowdns_kv_ns "NS HC-X" "${SLOWDNS_BRIEF[HCX_NS]:-}" "${SLOWDNS_BRIEF[HCX_STATE]:-OFF}"
   ui_kv_text "DNS" "${SLOWDNS_BRIEF[DNS]:--}"
   if [[ -n "${SLOWDNS_BRIEF[ONLINE_SSH]:-}" ]]; then
     online="${UI_VAL}${SLOWDNS_BRIEF[ONLINE_SSH]}${UI_NC} ${UI_MUTED}akun SSH${UI_NC}"
@@ -5339,6 +5340,7 @@ slowdns_screen() {
          "2) Ganti Domain NS SSH" "3) Cek Delegasi Semua NS" "5) Record DNS (panduan)")
   xray=("$(slowdns_on_off "${SLOWDNS_XRAY_ENABLE:-0}" "10) Matikan SlowDNS Xray" "10) Aktifkan SlowDNS Xray")"
         "11) Ganti Domain NS Xray"
+        "$(slowdns_on_off "$([[ -n "${SLOWDNS_BRIEF[HCX_NS]:-}" ]] && echo 1 || echo 0)" "16) Matikan HTTP Custom Xray" "16) Aktifkan HTTP Custom Xray")"
         "$(slowdns_on_off "${SLOWDNS_SSH_ENABLE:-1}" "12) Matikan q-slows(QTUN)" "12) Aktifkan q-slows(QTUN)")")
   monitor=("6) Log SlowDNS" "7) Akun Online" "14) Status Lengkap")
   lanjut=("4) Kunci / Pubkey"
@@ -5414,7 +5416,7 @@ set_slowdns_menu() {
   fi
   safe_source_env_file /etc/sc-qproject.env
   slowdns_screen "${bin}"
-  if ! prompt_input choice "Pilih [0-15]: "; then
+  if ! prompt_input choice "Pilih [0-16]: "; then
     return 0
   fi
   case "${choice}" in
@@ -5472,6 +5474,17 @@ set_slowdns_menu() {
     13) slowdns_perf_menu "${bin}" ;;
     14) "${bin}" status | ui_fx || true ;;
     15) slowdns_mode_menu "${bin}" ;;
+    16)
+      if [[ -n "${SLOWDNS_BRIEF[HCX_NS]:-}" ]]; then
+        "${bin}" hcx-disable 2>&1 | ui_fx || true
+      else
+        echo "Domain NS HTTP Custom Xray harus berbeda dari NS SSH, NS Xray, dan NS HTTP Custom SSH."
+        echo "Contoh: hc-nsx.qproject.web.id (buat record NS-nya ke domain utama dulu)."
+        if prompt_input ns "Domain NS HTTP Custom Xray (kosong = batal): " && [[ -n "${ns}" ]]; then
+          "${bin}" hcx-enable "${ns}" 2>&1 | ui_fx || true
+        fi
+      fi
+      ;;
     *) return 0 ;;
   esac
   safe_source_env_file /etc/sc-qproject.env

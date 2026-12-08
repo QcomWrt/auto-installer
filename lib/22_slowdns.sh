@@ -64,6 +64,9 @@ HC_BIN="${BIN%/*}/slowdns-hc"
 HC_SERVICE="sc-qproject-slowdns-hc.service"
 HC_USER="sc-qproject-slowdns-hc"
 HC_PORT=15353
+HC_XRAY_SERVICE="sc-qproject-slowdns-hcx.service"
+HC_XRAY_UNIT_FILE="${SLOWDNS_HC_XRAY_UNIT_FILE:-${UNIT_FILE%/*}/sc-qproject-slowdns-hcx.service}"
+HC_XRAY_PORT=15354
 # The amd64 executable supplied in slowdns-linux-amd64.tar.gz.
 HC_ARCHIVE_SHA256="a0799f9a3cfb9b5a7633af4d8c38dede50e89f0c33e2f5ad42b8c3ad1ae97895"
 HC_SHA256="4a455c89e219cc7d045beaf425f3870a023056bbe593aeb9be55f2f2948f98b7"
@@ -473,6 +476,18 @@ load_config() {
     LISTENER_NS=listener.slowdns.invalid
   fi
   if [[ -n "${HC_NS}" ]] && flag_on "${hc_enable}"; then HC_ROUTE_ENABLED=1; fi
+  # HTTP Custom Xray: NS sendiri (mis. hc-nsx) diteruskan ke daemon Xray kedua.
+  # Ikut saklar ON/OFF protokol Xray; NS tidak boleh sama dengan NS lain.
+  HC_XRAY_NS=""
+  HC_XRAY_ROUTE_ENABLED=0
+  env_val SLOWDNS_HC_XRAY_NS
+  if normalize_ns "${REPLY}" && [[ "${REPLY}" != "${NS}" && "${REPLY}" != "${HC_NS}" && "${REPLY}" != "${XRAY_NS}" ]]; then
+    HC_XRAY_NS="${REPLY}"
+  fi
+  if [[ -n "${HC_XRAY_NS}" ]] && (( ENABLED )) && \
+     { svc_on SERVICE_VMESS_ENABLE || svc_on SERVICE_VLESS_ENABLE || svc_on SERVICE_TROJAN_ENABLE; }; then
+    HC_XRAY_ROUTE_ENABLED=1
+  fi
   # Jalur ikut saklar layanan global (menu ON/OFF): SSH OFF menutup SlowDNS SSH,
   # VMess/VLESS/Trojan OFF semua menutup SlowDNS Xray (per protokol ditutup
   # gerbang lewat port inbound-nya).
@@ -594,8 +609,7 @@ wanted_binary_id() {
 binary_works() {
   local bin="$1" t ok=1
   t="$(mktemp -d "${BUILD_ROOT}/sc-dnstt-test.XXXXXX")" || return 1
-  if "${bin}" -gen-key -privkey-file "${t}/k" -pubkey-file "${t}/p" >/dev/null 2>&1 && \
-     read_key_file "${t}/k" && read_key_file "${t}/p"; then
+  if gen_key_files "${bin}" "${t}/k" "${t}/p"; then
     ok=0
   fi
   rm -rf "${t}"
@@ -630,13 +644,17 @@ fetch_binary_url() {
     else
       work="$(mktemp -d "${BUILD_ROOT}/sc-dnstt-extract.XXXXXX")" || { rm -f "${t}"; return 1; }
       if tar -xzf "${t}" -C "${work}" 2>/dev/null; then
-        local found_bin=""
-        while IFS= read -r -d '' b; do
-          if [[ -x "${b}" && ! -d "${b}" ]]; then
-            found_bin="${b}"
-            break
-          fi
-        done < <(find "${work}" -type f -print0)
+        local found_bin="" want
+        # Arsip bisa berisi beberapa file executable (mis. install.sh + slowdns),
+        # dan file di arsip sering tidak punya bit x. Pilih nama yang dikenal
+        # dulu, lalu file terbesar (binary), baru chmod di bawah.
+        for want in dnstt-server slowdns; do
+          found_bin="$(find "${work}" -type f -name "${want}" | head -n 1)"
+          [[ -n "${found_bin}" ]] && break
+        done
+        if [[ -z "${found_bin}" ]]; then
+          found_bin="$(find "${work}" -type f -size +512k -printf '%s %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)"
+        fi
         if [[ -n "${found_bin}" ]] && chmod 755 "${found_bin}" && install_binary "${found_bin}" "sha256:${sha}"; then
           rc=0
         else
@@ -4645,6 +4663,23 @@ ensure_user() {
 
 # Kunci dibuat sekali dan dipertahankan lintas update/install ulang: kunci baru
 # berarti semua pengguna harus mengganti pubkey di aplikasinya.
+# Pembuatan kunci: binary dnstt standar menulis ke file (-pubkey-file), binary
+# q-slows menolak flag itu dan mencetak "privkey:"/"pubkey:" ke stdout. Kedua
+# cara menghasilkan file kunci dengan format yang sama.
+gen_key_files() {
+  local bin="$1" priv="$2" pub="$3" out k p
+  if "${bin}" -gen-key -privkey-file "${priv}" -pubkey-file "${pub}" >/dev/null 2>&1 &&
+     read_key_file "${priv}" && read_key_file "${pub}"; then
+    return 0
+  fi
+  out="$("${bin}" -gen-key 2>/dev/null)" || return 1
+  k="$(printf '%s\n' "${out}" | awk -F': *' '/^privkey:/{print $2}' | tr -d '[:space:]')"
+  p="$(printf '%s\n' "${out}" | awk -F': *' '/^pubkey:/{print $2}' | tr -d '[:space:]')"
+  valid_hex_key "${k}" && valid_hex_key "${p}" || return 1
+  ( umask 077; printf '%s\n' "${k}" > "${priv}" ) || return 1
+  printf '%s\n' "${p}" > "${pub}" || return 1
+}
+
 ensure_key() {
   KEY_CHANGED=0
   mkdir -p "${KEY_DIR}" || return 1
@@ -4652,8 +4687,7 @@ ensure_key() {
   chmod 750 "${KEY_DIR}" 2>/dev/null || true
   if ! key_ready; then
     rm -f "${KEY_DIR}/server.key.new" "${KEY_DIR}/server.pub.new"
-    ( umask 077; "${BIN}" -gen-key -privkey-file "${KEY_DIR}/server.key.new" \
-      -pubkey-file "${KEY_DIR}/server.pub.new" >/dev/null 2>&1 ) || return 1
+    ( umask 077; gen_key_files "${BIN}" "${KEY_DIR}/server.key.new" "${KEY_DIR}/server.pub.new" >/dev/null 2>&1 ) || return 1
     read_key_file "${KEY_DIR}/server.key.new" || return 1
     read_key_file "${KEY_DIR}/server.pub.new" || return 1
     mv -f "${KEY_DIR}/server.key.new" "${KEY_DIR}/server.key" || return 1
@@ -4763,7 +4797,7 @@ hc_prepare_keys() {
   staged="$(mktemp -d "${HC_KEY_DIR}/.keys.XXXXXX")" || return 1
   # Generate the standard X25519 files with SC's own dnstt, then pass only the
   # HC key to the separate service account.
-  if (umask 077; "${BIN}" -gen-key -privkey-file "${staged}/server.key" -pubkey-file "${staged}/server.pub") &&
+  if (umask 077; gen_key_files "${BIN}" "${staged}/server.key" "${staged}/server.pub") &&
       read_key_file "${staged}/server.key" && read_key_file "${staged}/server.pub" &&
       chown root:"${HC_USER}" "${staged}" "${staged}/server.key" &&
       chmod 750 "${staged}" && chmod 640 "${staged}/server.key" && chmod 644 "${staged}/server.pub" &&
@@ -4855,6 +4889,81 @@ hc_setup() {
   HC_READY=1
 }
 
+hc_xray_unit_content() {
+  local key mem
+  mem="$(memory_max)"
+  # Pubkey HTTP Custom Xray = pubkey HTTP Custom SSH (kunci HC, bukan kunci server utama).
+  if (( HC_USE_PRIMARY )); then key="${HC_KEY_DIR}/primary.key"; else key="${HC_KEY_DIR}/keys/server.key"; fi
+  cat <<UNIT
+[Unit]
+Description=SC QPROJECT SlowDNS HTTP Custom Xray (dnstt-server)
+After=network.target
+PartOf=${SERVICE}
+Before=${SERVICE}
+
+[Service]
+Type=simple
+User=${HC_USER}
+Group=${HC_USER}
+ExecStart=${BIN} -udp 127.0.0.1:${HC_XRAY_PORT} -privkey-file ${key} -mtu ${MTU} -xray-domain ${HC_XRAY_NS} -xray-route ${XRAY_ROUTE} listener.slowdns.invalid 127.0.0.1:${TARGET_PORT}
+Restart=always
+RestartSec=3
+Environment=GOMEMLIMIT=$(go_mem_limit "${mem}")
+Environment=SLOWDNS_KCP_WINDOW=$(kcp_window)
+Environment=GOMAXPROCS=$(go_maxprocs)
+Environment=GOGC=$(go_gc)
+MemoryMax=${mem}
+TasksMax=64
+LimitNOFILE=8192
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+}
+
+hc_xray_wait_listening() {
+  local i
+  for (( i=0; i<8; i++ )); do
+    ss -H -lnup "sport = :${HC_XRAY_PORT}" 2>/dev/null | grep -q "127.0.0.1:${HC_XRAY_PORT}" && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# Daemon Xray HTTP Custom: hanya jalan kalau NS-nya terisi dan binary mendukung
+# -xray-domain dan -hc-xray-domain. Gagal = jalur HC Xray dilepas, SSH tetap jalan.
+hc_xray_setup() {
+  local want
+  HC_XRAY_READY=0
+  if (( ! HC_XRAY_ROUTE_ENABLED )); then
+    systemctl stop "${HC_XRAY_SERVICE}" >/dev/null 2>&1 || true
+    if [[ -f "${HC_XRAY_UNIT_FILE}" ]]; then
+      rm -f -- "${HC_XRAY_UNIT_FILE}" && systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+    return 0
+  fi
+  bin_has_routes || return 1
+  bin_help
+  [[ "${REPLY}" == *"-hc-xray-domain"* ]] || return 1
+  if (( ! HC_USE_PRIMARY )); then hc_prepare_keys || return 1; fi
+  want="$(hc_xray_unit_content)"
+  if [[ ! -f "${HC_XRAY_UNIT_FILE}" || "$(< "${HC_XRAY_UNIT_FILE}")" != "${want}" ]]; then
+    printf '%s\n' "${want}" > "${HC_XRAY_UNIT_FILE}.new" &&
+      mv -f -- "${HC_XRAY_UNIT_FILE}.new" "${HC_XRAY_UNIT_FILE}" && systemctl daemon-reload &&
+      systemctl restart "${HC_XRAY_SERVICE}" || return 1
+  else
+    systemctl is-active --quiet "${HC_XRAY_SERVICE}" || systemctl start "${HC_XRAY_SERVICE}" || return 1
+  fi
+  hc_xray_wait_listening || return 1
+  HC_XRAY_READY=1
+}
+
 unit_content() {
   local mem args udp=":${LISTEN}" extra="" dependencies=""
   mem="$(memory_max)"
@@ -4863,6 +4972,10 @@ unit_content() {
   if (( ${HC_READY:-0} )); then
     args+=" -hc-domain ${HC_NS} -hc-upstream 127.0.0.1:${HC_PORT}"
     dependencies=$'\n'"Wants=${HC_SERVICE}"
+  fi
+  if (( ${HC_XRAY_READY:-0} )); then
+    args+=" -hc-xray-domain ${HC_XRAY_NS} -hc-xray-upstream 127.0.0.1:${HC_XRAY_PORT}"
+    dependencies+=$'\n'"Wants=${HC_XRAY_SERVICE}"
   fi
   # Binary lama tidak mengenal -record-queue: flag hanya dipasang kalau -h
   # memuatnya (build gagal saat update = unit dan binary lama tetap).
@@ -5387,7 +5500,7 @@ service_gate_apply() {
 # ── Perintah ─────────────────────────────────────────────────────────────────
 
 cmd_setup() {
-  local want unit_changed=0 listening=0 HC_READY=0
+  local want unit_changed=0 listening=0 HC_READY=0 HC_XRAY_READY=0
   load_config
   # Setup selalu memeriksa chain raw bind langsung (dilepas kalau tidak dipakai).
   RAW_CHECK=1
@@ -5397,6 +5510,7 @@ cmd_setup() {
       systemctl disable --no-reload --now "${SERVICE}" >/dev/null 2>&1 || true
     fi
     hc_remove_unit || die "service HTTP Custom gagal dilepas"
+    hc_xray_setup || true
     rules_sync
     write_state || die "state SlowDNS gagal ditulis"
     return 0
@@ -5414,6 +5528,11 @@ cmd_setup() {
     echo "Peringatan: SlowDNS HC belum siap; cek hc-status. Jalur dnstt tetap dipasang." >&2
     systemctl stop "${HC_SERVICE}" >/dev/null 2>&1 || true
     [[ -n "${NS}${XRAY_NS}" ]] || die "SlowDNS HTTP Custom belum siap"
+  fi
+  if ! hc_xray_setup; then
+    echo "Peringatan: SlowDNS HTTP Custom Xray belum siap; cek journalctl -u ${HC_XRAY_SERVICE} -n 30" >&2
+    systemctl stop "${HC_XRAY_SERVICE}" >/dev/null 2>&1 || true
+    HC_XRAY_READY=0
   fi
   PUBLIC_IP_NEW="$(detect_public_ip || state_get PUBLIC_IP)"
   want="$(unit_content)"
@@ -5435,6 +5554,7 @@ cmd_setup() {
   fi
   if wait_listening; then listening=1; fi
   if (( HC_READY )); then hc_wait_listening || HC_READY=0; fi
+  if (( HC_XRAY_READY )) && ! hc_xray_wait_listening; then HC_XRAY_READY=0; fi
   rules_sync
   write_state || die "state SlowDNS gagal ditulis"
   systemctl is-active --quiet "${SERVICE}" 2>/dev/null || \
@@ -5468,6 +5588,7 @@ cmd_apply() {
 
 cmd_records() {
   local ip host
+  load_config
   state_val PUBLIC_IP
   ip="${REPLY:-IP_VPS}"
   host="${DOMAIN_MAIN:-domain-utama}"
@@ -5480,6 +5601,9 @@ cmd_records() {
   fi
   if (( HC_ROUTE_ENABLED )); then
     say "  NS  ${HC_NS}  ->  ${host}   (SlowDNS HTTP Custom)"
+  fi
+  if [[ -n "${HC_XRAY_NS}" ]]; then
+    say "  NS  ${HC_XRAY_NS}  ->  ${host}   (SlowDNS HTTP Custom Xray)"
   fi
   say "Syarat: ${host} punya A record ke ${ip} TANPA proxy Cloudflare (awan abu-abu)."
   say "Kalau domain utama memakai proxy, buat A record baru tanpa proxy"
@@ -5502,8 +5626,46 @@ hc_unit_matches() {
   [[ "${unit}" == *" -hc-domain ${HC_NS} -hc-upstream 127.0.0.1:${HC_PORT} "* ]]
 }
 
-cmd_hc_status() {
+cmd_hcx_enable() {
+  local ns prev_ns
+  env_val SLOWDNS_HC_XRAY_NS; prev_ns="${REPLY}"
+  normalize_ns "${1:-}" || die "isi domain NS HTTP Custom Xray yang valid (contoh: hc-nsx.qproject.web.id)"
+  ns="${REPLY}"
   load_config
+  [[ "${ns}" != "${DOMAIN_MAIN}" ]] || die "domain NS HC Xray tidak boleh sama dengan domain utama"
+  if [[ "${ns}" == "${NS}" || "${ns}" == "${XRAY_NS}" ]] || hc_domains_overlap "${ns}" "${HC_NS}"; then
+    die "domain NS HC Xray bertumpang tindih dengan NS lain"
+  fi
+  set_env_value SLOWDNS_HC_XRAY_NS "${ns}" || die "env ${SC_ENV} gagal ditulis"
+  if ! ( cmd_setup ); then
+    set_env_value SLOWDNS_HC_XRAY_NS "${prev_ns}" || true
+    ( cmd_setup ) >/dev/null 2>&1 || true
+    die "SlowDNS HTTP Custom Xray belum bisa diaktifkan; pengaturan dikembalikan"
+  fi
+  service_gate_apply
+  say "Berhasil: HTTP Custom Xray aktif di ${ns} (daemon ${HC_XRAY_SERVICE})."
+  say "Record DNS: NS ${ns} -> ${DOMAIN_MAIN}"
+}
+
+cmd_hcx_disable() {
+  set_env_value SLOWDNS_HC_XRAY_NS "" || die "env ${SC_ENV} gagal ditulis"
+  ( cmd_setup ) || true
+  service_gate_apply
+  say "SlowDNS HTTP Custom Xray: OFF"
+}
+
+cmd_hc_status() {
+  local hcx_pub=""
+  load_config
+  if [[ -n "${HC_XRAY_NS}" ]]; then
+    if read_key_file "${HC_KEY_DIR}/keys/server.pub"; then hcx_pub="${REPLY}"; fi
+    if systemctl is-active --quiet "${HC_XRAY_SERVICE}" 2>/dev/null; then
+      say "NS HTTP Custom Xray: ${HC_XRAY_NS} (daemon aktif)"
+      say "Pubkey HTTP Custom Xray: ${hcx_pub:-?} (sama dengan HTTP Custom SSH)"
+    else
+      say "NS HTTP Custom Xray: ${HC_XRAY_NS} (daemon BELUM AKTIF; cek journalctl -u ${HC_XRAY_SERVICE})"
+    fi
+  fi
   if [[ -z "${HC_NS}" ]]; then say "SlowDNS HTTP Custom: OFF"; return 0; fi
   say "NS HTTP Custom: ${HC_NS}"
   if read_key_file "${HC_PUB_FILE}"; then say "Pubkey: ${REPLY}"; fi
@@ -6464,6 +6626,14 @@ cmd_brief() {
   else
     echo "XRAY_STATE=OFF"
   fi
+  printf 'HCX_NS=%s\n' "${HC_XRAY_NS}"
+  if (( HC_XRAY_ROUTE_ENABLED )) && systemctl is-active --quiet "${HC_XRAY_SERVICE}" 2>/dev/null; then
+    echo "HCX_STATE=ON"
+  elif (( HC_XRAY_ROUTE_ENABLED )); then
+    echo "HCX_STATE=WAIT_BIN"
+  else
+    echo "HCX_STATE=OFF"
+  fi
   printf 'DNS=%s\n' "${PUBLIC_DNS_HINT}"
   pubkey_val
   printf 'PUBKEY=%s\n' "${REPLY}"
@@ -6683,6 +6853,8 @@ case "${1:-status}" in
   set-mode) acquire_lock; cmd_set_mode "${2:-}" "${3:-}" "${4:-}" "${5:-}" ;;
   hc-enable) acquire_lock; cmd_hc_enable "${2:-}" "${3:-}" ;;
   hc-disable) acquire_lock; cmd_hc_disable ;;
+  hcx-enable) acquire_lock; cmd_hcx_enable "${2:-}" ;;
+  hcx-disable) acquire_lock; cmd_hcx_disable ;;
   hc-status) cmd_hc_status ;;
   ssh-route) acquire_lock; cmd_ssh_route "${2:-}" ;;
   records) load_config; cmd_records ;;
